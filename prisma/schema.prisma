@@ -1,0 +1,102 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  NATIONAL
+  PROVINCE
+  DISTRICT
+  METADATA_ADMIN
+}
+
+model Province {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  code      String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  districts District[]
+}
+
+model District {
+  id         Int         @id @default(autoincrement())
+  provinceId Int
+  name       String
+  code       String      @unique
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  province   Province    @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  substations Substation[]
+  users      User[]
+
+  @@unique([provinceId, name])
+  @@index([provinceId])
+}
+
+model Substation {
+  id         Int            @id @default(autoincrement())
+  districtId Int
+  name       String
+  code       String         @unique
+  capacityKw Decimal        @db.Decimal(12, 3)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  district   District       @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  installations SolarInstallation[]
+
+  @@index([districtId])
+}
+
+model SolarInstallation {
+  id                Int                 @id @default(autoincrement())
+  substationId      Int
+  name              String
+  meterId           String              @unique
+  deviceSecretHash  String
+  capacityKw        Decimal             @db.Decimal(10, 3)
+  active            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  substation        Substation          @relation(fields: [substationId], references: [id], onDelete: Restrict)
+  readings          GenerationReading[]
+
+  @@index([substationId])
+}
+
+model GenerationReading {
+  id             BigInt           @id @default(autoincrement())
+  installationId Int
+  timestamp      DateTime         @db.Timestamptz(3)
+  powerKw        Decimal          @db.Decimal(12, 4)
+  energyKwh      Decimal          @db.Decimal(14, 4)
+  voltageV       Decimal          @db.Decimal(9, 3)
+  createdAt      DateTime         @default(now())
+  installation   SolarInstallation @relation(fields: [installationId], references: [id], onDelete: Restrict)
+
+  @@unique([installationId, timestamp])
+  @@index([installationId, timestamp(sort: Desc)])
+  @@index([timestamp])
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  passwordHash String
+  role         UserRole
+  provinceId   Int?
+  districtId   Int?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  province     Province? @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  district     District? @relation(fields: [districtId], references: [id], onDelete: Restrict)
+
+  @@index([provinceId])
+  @@index([districtId])
+}

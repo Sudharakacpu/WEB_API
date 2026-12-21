@@ -1,18 +1,46 @@
 {
-  "name": "slsea-solar-api",
+  "name": "slsea-solar-generation-api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
-    "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "seed": "node src/seed.js",
-    "test": "node --test"
+    "start": "node src/server.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "node prisma/seed.js",
+    "docs:export": "node scripts/export-openapi.js",
+    "test": "jest --runInBand tests/unit",
+    "test:integration": "jest --runInBand tests/integration",
+    "check": "npm test"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
   },
   "dependencies": {
-    "better-sqlite3": "^12.5.0",
-    "cors": "^2.8.5",
-    "express": "^5.1.0",
-    "swagger-ui-express": "^5.0.1"
+    "@prisma/adapter-pg": "7.0.1",
+    "@prisma/client": "7.0.1",
+    "bcryptjs": "3.0.2",
+    "cors": "2.8.5",
+    "dotenv": "16.6.1",
+    "express": "5.1.0",
+    "express-rate-limit": "8.1.0",
+    "helmet": "8.1.0",
+    "jsonwebtoken": "9.0.2",
+    "pg": "8.16.3",
+    "pino": "9.9.4",
+    "pino-http": "10.5.0",
+    "swagger-ui-express": "5.0.1",
+    "zod": "4.1.11"
+  },
+  "devDependencies": {
+    "@jest/globals": "30.2.0",
+    "jest": "30.2.0",
+    "prisma": "7.0.1",
+    "supertest": "7.1.4"
   }
 }

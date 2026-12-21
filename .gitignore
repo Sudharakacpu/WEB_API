@@ -4,3 +4,8 @@ data/
 *.db-shm
 *.db-wal
 .env
+.env.*
+!.env.example
+coverage/
+src/generated/prisma/
+*.log
