@@ -24,3 +24,4 @@ The API runs on `http://localhost:3000`.
 - Device key for installation 1: `X-Device-Key: device-0001-secret`
 
 Write operations use HTTP PUT, DELETE and POST on the appropriate resources. Reading ingestion requires the installation's device key.
+# WEB_API
