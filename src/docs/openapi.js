@@ -72,24 +72,24 @@ const openapi = {
       Province: {
         type: "object",
         required: ["name", "code"],
-        properties: { id: { type: "integer" }, name: { type: "string" }, code: { type: "string" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } },
+        properties: { id: { type: "integer" }, name: { type: "string" }, code: { type: "string" }, revision: { type: "integer" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } },
         additionalProperties: false
       },
       District: {
         type: "object",
         required: ["provinceId", "name", "code"],
-        properties: { id: { type: "integer" }, provinceId: { type: "integer" }, name: { type: "string" }, code: { type: "string" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } },
+        properties: { id: { type: "integer" }, provinceId: { type: "integer" }, name: { type: "string" }, code: { type: "string" }, revision: { type: "integer" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } },
         additionalProperties: false
       },
       Substation: {
         type: "object",
         required: ["districtId", "name", "code", "capacityKw"],
-        properties: { id: { type: "integer" }, districtId: { type: "integer" }, name: { type: "string" }, code: { type: "string" }, capacityKw: { type: "number" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } },
+        properties: { id: { type: "integer" }, districtId: { type: "integer" }, name: { type: "string" }, code: { type: "string" }, capacityKw: { type: "number" }, revision: { type: "integer" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } },
         additionalProperties: false
       },
       Installation: {
         type: "object",
-        properties: { id: { type: "integer" }, substationId: { type: "integer" }, name: { type: "string" }, meterId: { type: "string" }, capacityKw: { type: "number" }, active: { type: "boolean" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } }
+        properties: { id: { type: "integer" }, substationId: { type: "integer" }, name: { type: "string" }, meterId: { type: "string" }, capacityKw: { type: "number" }, active: { type: "boolean" }, revision: { type: "integer" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" } }
       },
       ReadingInput: {
         type: "object",
@@ -218,7 +218,7 @@ const openapi = {
       post: {
         tags: ["Readings"], security: apiKey, summary: "Ingest a reading for the installation encoded in the device token",
         parameters: [idParameter("installationId", "Installation identifier")],
-        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ReadingInput" } } },
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ReadingInput" } } } },
         responses: { "201": { description: "Created; Location identifies the reading" }, "200": { description: "Exact retry returned the existing reading" }, "409": { $ref: "#/components/responses/Error" } }
       }
     },

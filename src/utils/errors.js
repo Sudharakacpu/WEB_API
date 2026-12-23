@@ -22,7 +22,7 @@ export function errorHandler(error, req, res, _next) {
     return res.status(400).json({
       code: "VALIDATION_ERROR",
       message: "Request validation failed",
-      detail: error.issues,
+      detail: { issues: error.issues },
       requestId: req.id
     });
   }
@@ -31,7 +31,7 @@ export function errorHandler(error, req, res, _next) {
     return res.status(409).json({
       code: "RESOURCE_CONFLICT",
       message: "A resource with one of these unique values already exists",
-      detail: error.meta?.target ?? {},
+      detail: { target: error.meta?.target ?? [] },
       requestId: req.id
     });
   }

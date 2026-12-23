@@ -14,33 +14,35 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "node prisma/seed.js",
     "docs:export": "node scripts/export-openapi.js",
-    "test": "jest --runInBand tests/unit",
-    "test:integration": "jest --runInBand tests/integration",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/unit",
+    "test:integration": "node --test tests/integration/*.test.js",
     "check": "npm test"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
   },
+  "overrides": {
+    "effect": "3.22.2"
+  },
   "dependencies": {
-    "@prisma/adapter-pg": "7.0.1",
-    "@prisma/client": "7.0.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "bcryptjs": "3.0.2",
     "cors": "2.8.5",
     "dotenv": "16.6.1",
     "express": "5.1.0",
-    "express-rate-limit": "8.1.0",
+    "express-rate-limit": "8.7.6",
     "helmet": "8.1.0",
     "jsonwebtoken": "9.0.2",
     "pg": "8.16.3",
     "pino": "9.9.4",
     "pino-http": "10.5.0",
     "swagger-ui-express": "5.0.1",
-    "zod": "4.1.11"
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@jest/globals": "30.2.0",
-    "jest": "30.2.0",
-    "prisma": "7.0.1",
+    "jest": "30.4.2",
+    "prisma": "7.10.1",
     "supertest": "7.1.4"
   }
 }

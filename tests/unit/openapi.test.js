@@ -1,4 +1,3 @@
-import { describe, expect, test } from "@jest/globals";
 import openapi from "../../src/docs/openapi.js";
 
 describe("OpenAPI contract", () => {

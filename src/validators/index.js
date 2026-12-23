@@ -54,7 +54,7 @@ export const paginationSchema = z.object({
   districtId: positiveInt.optional(),
   substationId: positiveInt.optional(),
   installationId: positiveInt.optional()
-}).strict().refine((value) => !value.from || !value.to || value.from <= value.to, {
+}).strict().refine((value) => !value.from || !value.to || Date.parse(value.from) <= Date.parse(value.to), {
   message: "from must be earlier than or equal to to",
   path: ["from"]
 });

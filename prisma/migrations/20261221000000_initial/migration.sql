@@ -1,9 +1,12 @@
+CREATE SCHEMA IF NOT EXISTS "public";
+
 CREATE TYPE "UserRole" AS ENUM ('NATIONAL', 'PROVINCE', 'DISTRICT', 'METADATA_ADMIN');
 
 CREATE TABLE "Province" (
   "id" SERIAL NOT NULL,
   "name" TEXT NOT NULL,
   "code" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL DEFAULT 0,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "Province_pkey" PRIMARY KEY ("id")
@@ -13,6 +16,7 @@ CREATE TABLE "District" (
   "provinceId" INTEGER NOT NULL,
   "name" TEXT NOT NULL,
   "code" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL DEFAULT 0,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "District_pkey" PRIMARY KEY ("id")
@@ -22,6 +26,7 @@ CREATE TABLE "Substation" (
   "districtId" INTEGER NOT NULL,
   "name" TEXT NOT NULL,
   "code" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL DEFAULT 0,
   "capacityKw" DECIMAL(12,3) NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -32,6 +37,7 @@ CREATE TABLE "SolarInstallation" (
   "substationId" INTEGER NOT NULL,
   "name" TEXT NOT NULL,
   "meterId" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL DEFAULT 0,
   "deviceSecretHash" TEXT NOT NULL,
   "capacityKw" DECIMAL(10,3) NOT NULL,
   "active" BOOLEAN NOT NULL DEFAULT true,

@@ -18,12 +18,18 @@ export function entityTag(value) {
   return `"${hash}"`;
 }
 
+function tagsMatch(headerValue, current, weak = false) {
+  if (!headerValue) return false;
+  const normalize = (tag) => weak ? tag.trim().replace(/^W\//, "") : tag.trim();
+  return headerValue.split(",").some((tag) => tag.trim() === "*" || normalize(tag) === normalize(current));
+}
+
 export function sendConditional(req, res, value) {
   const body = serialize(value);
   const tag = entityTag(body);
   res.set("ETag", tag);
   res.set("Cache-Control", "private, no-cache");
-  if (req.get("If-None-Match") === tag) {
+  if (tagsMatch(req.get("If-None-Match"), tag, true)) {
     res.status(304).end();
     return true;
   }
@@ -34,7 +40,7 @@ export function sendConditional(req, res, value) {
 export function requireMatchingTag(req, current) {
   const provided = req.get("If-Match");
   if (!provided) throw new AppError(428, "PRECONDITION_REQUIRED", "If-Match is required for metadata updates");
-  if (provided !== entityTag(current)) {
+  if (!tagsMatch(provided, entityTag(current))) {
     throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   }
 }

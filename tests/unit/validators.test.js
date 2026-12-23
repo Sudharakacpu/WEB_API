@@ -1,4 +1,3 @@
-import { describe, expect, test } from "@jest/globals";
 import { paginationSchema, readingSchema, userLoginSchema } from "../../src/validators/index.js";
 
 describe("request schemas", () => {
@@ -25,6 +24,13 @@ describe("request schemas", () => {
       from: "2026-12-22T00:00:00Z",
       to: "2026-12-21T00:00:00Z"
     }).success).toBe(false);
+  });
+
+  test("compares timestamps by instant when offsets differ", () => {
+    expect(paginationSchema.safeParse({
+      from: "2026-12-21T01:00:00+02:00",
+      to: "2026-12-21T00:00:00Z"
+    }).success).toBe(true);
   });
 
   test("rejects unknown login properties", () => {

@@ -1,27 +1,64 @@
 # SLSEA Real-Time Solar Generation API
 
-Node.js and Express REST API for solar generation data.
+REST API built with Node.js 24, Express 5, PostgreSQL, Prisma 7, Zod, JWT, and OpenAPI 3.0. It provides jurisdiction-scoped operational and historical solar-generation data.
 
-## Run locally
+## Quick start
 
-```bash
-npm install
-npm run seed
-npm start
+Prerequisites: Node.js 24 and PostgreSQL 16 running locally.
+
+Keep an existing `.env` file. Create it from the example only when it is absent, then set a random `JWT_SECRET` (at least 32 characters) and change all demo credentials.
+
+PowerShell:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd ci
+npm.cmd run db:generate
+npm.cmd run db:migrate
+npm.cmd run db:seed
+npm.cmd run dev
 ```
 
-The API runs on `http://localhost:3000`.
+macOS/Linux: install and start PostgreSQL 16 with your package manager, then create a local `solar` database and login matching `DATABASE_URL` in `.env.example`. For Homebrew:
 
-- Swagger UI: `/docs`
-- OpenAPI JSON: `/openapi.json`
-- API root: `/api/v1`
+```sh
+brew install postgresql@16
+brew services start postgresql@16
+psql postgres -c "CREATE ROLE solar WITH LOGIN PASSWORD 'solar';"
+createdb -O solar solar
+```
 
-## Demo credentials
+Then run:
 
-- National read user: `X-API-Key: national-demo-key`
-- Province read user: `X-API-Key: province-demo-key`
-- District read user: `X-API-Key: district-demo-key`
-- Device key for installation 1: `X-Device-Key: device-0001-secret`
+```sh
+test -f .env || cp .env.example .env
+npm ci
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
 
-Write operations use HTTP PUT, DELETE and POST on the appropriate resources. Reading ingestion requires the installation's device key.
-# WEB_API
+- Swagger UI: `http://localhost:3000/api-docs/`
+- OpenAPI JSON: `http://localhost:3000/openapi.json`
+- API base: `http://localhost:3000/api/v1`
+- Liveness/readiness: `/healthz`, `/readyz`
+
+See [deployment and operations](./docs/deployment.md) for local database setup, credentials, testing, and production guidance. API semantics are described in [API design](./docs/api-design.md) and [data model](./docs/data-model.md).
+
+## Seed dataset
+
+The repeatable seed creates 9 provinces, 25 districts, 25 substations, 200 installations, and 134,400 synthetic readings (one week at 15-minute intervals). Seeded account passwords and the device secret come from `SEED_*` environment values; existing credentials and data are preserved on reruns.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start Express with Node watch mode |
+| `npm start` | Start the configured API server |
+| `npm run db:generate` | Generate Prisma Client |
+| `npm run db:migrate` | Apply committed migrations |
+| `npm run db:seed` | Add or preserve demonstration data |
+| `npm run check` | Run unit tests |
+| `npm run test:integration` | Run PostgreSQL HTTP/security tests |
+| `npm run docs:export` | Export the current OpenAPI definition |

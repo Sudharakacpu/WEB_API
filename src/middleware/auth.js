@@ -4,7 +4,7 @@ import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/errors.js";
 
 export function issueToken(subject, kind) {
-  return jwt.sign({ kind }, env.JWT_SECRET, { subject: String(subject), expiresIn: env.JWT_EXPIRES_IN });
+  return jwt.sign({ kind }, env.JWT_SECRET, { subject: String(subject), expiresIn: env.JWT_EXPIRES_IN, algorithm: "HS256" });
 }
 
 export function authenticate(kind) {
@@ -17,7 +17,7 @@ export function authenticate(kind) {
 
       let payload;
       try {
-        payload = jwt.verify(authorization.slice(7), env.JWT_SECRET);
+        payload = jwt.verify(authorization.slice(7), env.JWT_SECRET, { algorithms: ["HS256"] });
       } catch {
         throw new AppError(401, "INVALID_TOKEN", "The access token is invalid or expired");
       }

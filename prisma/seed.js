@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, UserRole } from "../src/generated/prisma/client.js";
+import { PrismaClient } from "../src/generated/prisma/client.ts";
+import { UserRole } from "../src/generated/prisma/enums.ts";
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 
@@ -114,7 +115,8 @@ async function seed() {
       const capacity = Number(installation.capacityKw);
       for (let step = 0; step < 672; step++) {
         const time = new Date(start + step * intervalMs);
-        const hour = time.getUTCHours() + time.getUTCMinutes() / 60;
+        const sriLankaTime = new Date(time.getTime() + 330 * 60 * 1000);
+        const hour = sriLankaTime.getUTCHours() + sriLankaTime.getUTCMinutes() / 60;
         const daylight = hour >= 6 && hour <= 18 ? Math.sin(((hour - 6) / 12) * Math.PI) : 0;
         const power = Math.round(capacity * daylight * (0.82 + ((installation.id + step) % 18) / 100) * 10000) / 10000;
         energy += power * 0.25;

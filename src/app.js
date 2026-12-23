@@ -2,10 +2,9 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import pinoHttp from "pino-http";
 import swaggerUi from "swagger-ui-express";
-import bcrypt from "bcryptjs";
 import { prisma } from "./config/prisma.js";
 import { env } from "./config/env.js";
 import { authenticate, authorize, issueToken } from "./middleware/auth.js";
@@ -35,14 +34,15 @@ const installationSelect = {
   substationId: true,
   name: true,
   meterId: true,
+  revision: true,
   capacityKw: true,
   active: true,
   createdAt: true,
   updatedAt: true
 };
-const provinceSelect = { id: true, name: true, code: true, createdAt: true, updatedAt: true };
-const districtSelect = { id: true, provinceId: true, name: true, code: true, createdAt: true, updatedAt: true };
-const substationSelect = { id: true, districtId: true, name: true, code: true, capacityKw: true, createdAt: true, updatedAt: true };
+const provinceSelect = { id: true, name: true, code: true, revision: true, createdAt: true, updatedAt: true };
+const districtSelect = { id: true, provinceId: true, name: true, code: true, revision: true, createdAt: true, updatedAt: true };
+const substationSelect = { id: true, districtId: true, name: true, code: true, capacityKw: true, revision: true, createdAt: true, updatedAt: true };
 
 app.disable("x-powered-by");
 app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
@@ -58,6 +58,16 @@ app.use(pinoHttp({
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN.split(",").map((origin) => origin.trim()), credentials: false }));
 app.use(express.json({ limit: "64kb", type: "application/json" }));
+app.use("/api/v1", (req, _res, next) => {
+  if (!req.accepts("application/json")) {
+    return next(new AppError(406, "NOT_ACCEPTABLE", "This API only serves JSON representations"));
+  }
+  const hasBody = Number(req.get("Content-Length")) > 0 || Boolean(req.get("Transfer-Encoding"));
+  if (hasBody && !req.is("application/json")) {
+    return next(new AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Request bodies must use application/json"));
+  }
+  next();
+});
 app.use(rateLimit({
   windowMs: 60_000,
   limit: 120,
@@ -70,6 +80,12 @@ function assertId(value, resource = "resource") {
   const id = Number(value);
   if (!Number.isSafeInteger(id) || id < 1) throw new AppError(400, "INVALID_ID", `${resource} id must be a positive integer`);
   return id;
+}
+
+function sendResource(res, value) {
+  const body = serialize(value);
+  res.set("ETag", entityTag(body));
+  res.json(body);
 }
 
 function scopeDistrict(principal) {
@@ -154,7 +170,7 @@ function pageLinks(req, page, limit, total) {
     const query = new URLSearchParams(req.query);
     query.set("page", String(nextPage));
     query.set("limit", String(limit));
-    return `${req.protocol}://${req.get("host")}${req.baseUrl}${req.path}?${query.toString()}`;
+    return `${req.baseUrl}${req.path}?${query.toString()}`;
   };
   return {
     page,
@@ -215,7 +231,7 @@ app.post("/api/v1/provinces", ...adminOnly, async (req, res) => {
   const input = parse(provinceSchema, req.body);
   const row = await prisma.province.create({ data: input, select: provinceSelect });
   res.location(`/api/v1/provinces/${row.id}`).status(201);
-  sendConditional(req, res, row);
+  sendResource(res, row);
 });
 
 app.get("/api/v1/provinces/:provinceId", apiUser, authorize(...metadataRoles), async (req, res) => {
@@ -231,7 +247,7 @@ app.put("/api/v1/provinces/:provinceId", ...adminOnly, async (req, res) => {
   const id = assertId(req.params.provinceId, "Province");
   const input = parse(provinceSchema, req.body);
   const current = await assertAdminMatch(req, prisma.province, id, provinceSelect);
-  const result = await prisma.province.updateMany({ where: { id, updatedAt: current.updatedAt }, data: input });
+  const result = await prisma.province.updateMany({ where: { id, revision: current.revision }, data: { ...input, revision: { increment: 1 } } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   const updated = await prisma.province.findUnique({ where: { id }, select: provinceSelect });
   sendConditional(req, res, updated);
@@ -240,14 +256,14 @@ app.put("/api/v1/provinces/:provinceId", ...adminOnly, async (req, res) => {
 app.delete("/api/v1/provinces/:provinceId", ...adminOnly, async (req, res) => {
   const id = assertId(req.params.provinceId, "Province");
   const current = await assertAdminMatch(req, prisma.province, id, provinceSelect);
-  const result = await prisma.province.deleteMany({ where: { id, updatedAt: current.updatedAt } });
+  const result = await prisma.province.deleteMany({ where: { id, revision: current.revision } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   res.status(204).end();
 });
 
 app.get("/api/v1/provinces/:provinceId/districts", apiUser, authorize(...metadataRoles), async (req, res) => {
   const provinceId = assertId(req.params.provinceId, "Province");
-  if (req.principal.role !== "METADATA_ADMIN" && provinceId !== req.principal.provinceId) {
+  if (["PROVINCE", "DISTRICT"].includes(req.principal.role) && provinceId !== req.principal.provinceId) {
     throw new AppError(403, "FORBIDDEN_JURISDICTION", "Outside your jurisdiction");
   }
   const rows = await prisma.district.findMany({
@@ -260,9 +276,12 @@ app.get("/api/v1/provinces/:provinceId/districts", apiUser, authorize(...metadat
 
 app.post("/api/v1/districts", ...adminOnly, async (req, res) => {
   const input = parse(districtSchema, req.body);
+  if (!(await prisma.province.findUnique({ where: { id: input.provinceId }, select: { id: true } }))) {
+    throw new AppError(404, "NOT_FOUND", "Province not found");
+  }
   const row = await prisma.district.create({ data: input, select: districtSelect });
   res.location(`/api/v1/districts/${row.id}`).status(201);
-  sendConditional(req, res, row);
+  sendResource(res, row);
 });
 
 app.get("/api/v1/districts/:districtId", apiUser, authorize(...metadataRoles), async (req, res) => {
@@ -276,7 +295,11 @@ app.put("/api/v1/districts/:districtId", ...adminOnly, async (req, res) => {
   const id = assertId(req.params.districtId, "District");
   const input = parse(districtSchema, req.body);
   const current = await assertAdminMatch(req, prisma.district, id, districtSelect);
-  const result = await prisma.district.updateMany({ where: { id, updatedAt: current.updatedAt }, data: input });
+  if (input.provinceId !== current.provinceId) {
+    throw new AppError(409, "GEOGRAPHIC_REASSIGNMENT_NOT_SUPPORTED", "District reassignment is not supported");
+  }
+  const { provinceId: _provinceId, ...data } = input;
+  const result = await prisma.district.updateMany({ where: { id, revision: current.revision }, data: { ...data, revision: { increment: 1 } } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   const updated = await prisma.district.findUnique({ where: { id }, select: districtSelect });
   sendConditional(req, res, updated);
@@ -285,7 +308,7 @@ app.put("/api/v1/districts/:districtId", ...adminOnly, async (req, res) => {
 app.delete("/api/v1/districts/:districtId", ...adminOnly, async (req, res) => {
   const id = assertId(req.params.districtId, "District");
   const current = await assertAdminMatch(req, prisma.district, id, districtSelect);
-  const result = await prisma.district.deleteMany({ where: { id, updatedAt: current.updatedAt } });
+  const result = await prisma.district.deleteMany({ where: { id, revision: current.revision } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   res.status(204).end();
 });
@@ -300,9 +323,12 @@ app.get("/api/v1/districts/:districtId/substations", apiUser, authorize(...metad
 
 app.post("/api/v1/substations", ...adminOnly, async (req, res) => {
   const input = parse(substationSchema, req.body);
+  if (!(await prisma.district.findUnique({ where: { id: input.districtId }, select: { id: true } }))) {
+    throw new AppError(404, "NOT_FOUND", "District not found");
+  }
   const row = await prisma.substation.create({ data: input, select: substationSelect });
   res.location(`/api/v1/substations/${row.id}`).status(201);
-  sendConditional(req, res, row);
+  sendResource(res, row);
 });
 
 app.get("/api/v1/substations/:substationId", apiUser, authorize(...metadataRoles), async (req, res) => {
@@ -319,7 +345,11 @@ app.put("/api/v1/substations/:substationId", ...adminOnly, async (req, res) => {
   const id = assertId(req.params.substationId, "Substation");
   const input = parse(substationSchema, req.body);
   const current = await assertAdminMatch(req, prisma.substation, id, substationSelect);
-  const result = await prisma.substation.updateMany({ where: { id, updatedAt: current.updatedAt }, data: input });
+  if (input.districtId !== current.districtId) {
+    throw new AppError(409, "GEOGRAPHIC_REASSIGNMENT_NOT_SUPPORTED", "Substation reassignment is not supported");
+  }
+  const { districtId: _districtId, ...data } = input;
+  const result = await prisma.substation.updateMany({ where: { id, revision: current.revision }, data: { ...data, revision: { increment: 1 } } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   const updated = await prisma.substation.findUnique({ where: { id }, select: substationSelect });
   sendConditional(req, res, updated);
@@ -328,7 +358,7 @@ app.put("/api/v1/substations/:substationId", ...adminOnly, async (req, res) => {
 app.delete("/api/v1/substations/:substationId", ...adminOnly, async (req, res) => {
   const id = assertId(req.params.substationId, "Substation");
   const current = await assertAdminMatch(req, prisma.substation, id, substationSelect);
-  const result = await prisma.substation.deleteMany({ where: { id, updatedAt: current.updatedAt } });
+  const result = await prisma.substation.deleteMany({ where: { id, revision: current.revision } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   res.status(204).end();
 });
@@ -348,6 +378,11 @@ app.get("/api/v1/installations", apiUser, authorize(...metadataRoles), async (re
 
 app.get("/api/v1/substations/:substationId/installations", apiUser, authorize(...metadataRoles), async (req, res) => {
   const substationId = assertId(req.params.substationId, "Substation");
+  const substation = await prisma.substation.findFirst({
+    where: { id: substationId, district: { is: districtWhere(req.principal) } },
+    select: { id: true }
+  });
+  if (!substation) throw new AppError(404, "NOT_FOUND", "Substation not found");
   const where = {
     substationId,
     ...installationScope(req.principal)
@@ -358,13 +393,16 @@ app.get("/api/v1/substations/:substationId/installations", apiUser, authorize(..
 
 app.post("/api/v1/installations", ...adminOnly, async (req, res) => {
   const input = parse(installationSchema, req.body);
+  if (!(await prisma.substation.findUnique({ where: { id: input.substationId }, select: { id: true } }))) {
+    throw new AppError(404, "NOT_FOUND", "Substation not found");
+  }
   const { deviceSecret, ...data } = input;
   const row = await prisma.solarInstallation.create({
     data: { ...data, deviceSecretHash: await hashSecret(deviceSecret) },
     select: installationSelect
   });
   res.location(`/api/v1/installations/${row.id}`).status(201);
-  sendConditional(req, res, row);
+  sendResource(res, row);
 });
 
 app.get("/api/v1/installations/:installationId", apiUser, authorize(...metadataRoles), async (req, res) => {
@@ -411,7 +449,7 @@ app.patch("/api/v1/installations/:installationId", ...adminOnly, async (req, res
   const id = assertId(req.params.installationId, "Installation");
   const input = parse(installationUpdateSchema, req.body);
   const current = await assertAdminMatch(req, prisma.solarInstallation, id, installationSelect);
-  const result = await prisma.solarInstallation.updateMany({ where: { id, updatedAt: current.updatedAt }, data: input });
+  const result = await prisma.solarInstallation.updateMany({ where: { id, revision: current.revision }, data: { ...input, revision: { increment: 1 } } });
   if (!result.count) throw new AppError(412, "PRECONDITION_FAILED", "The resource has changed; retrieve it and retry");
   const updated = await prisma.solarInstallation.findUnique({ where: { id }, select: installationSelect });
   sendConditional(req, res, updated);
@@ -506,7 +544,12 @@ app.get("/api/v1/districts/:districtId/summary", apiUser, authorize(...readRoles
   });
   const ids = installations.map(({ id }) => id);
   const now = new Date();
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const sriLankaNow = new Date(now.getTime() + 330 * 60 * 1000);
+  const today = new Date(Date.UTC(
+    sriLankaNow.getUTCFullYear(),
+    sriLankaNow.getUTCMonth(),
+    sriLankaNow.getUTCDate()
+  ) - 330 * 60 * 1000);
   const previousWindow = new Date(today.getTime() - 15 * 60 * 1000);
   const [latestRows, dayRows] = ids.length ? await Promise.all([
     prisma.generationReading.findMany({
@@ -548,8 +591,7 @@ app.get("/api/v1/districts/:districtId/summary", apiUser, authorize(...readRoles
     freshInstallations,
     coveragePercent: ids.length ? Math.round((freshInstallations / ids.length) * 10000) / 100 : 0,
     currentTotalPowerKw: Math.round(currentPowerKw * 10000) / 10000,
-    observedDailyEnergyKwh: Math.round(observedDailyEnergyKwh * 10000) / 10000,
-    generatedAt: now
+    observedDailyEnergyKwh: Math.round(observedDailyEnergyKwh * 10000) / 10000
   });
 });
 
