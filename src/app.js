@@ -274,9 +274,33 @@ app.get("/api/v1/provinces/:provinceId/districts", apiUser, authorize(...metadat
   sendConditional(req, res, { data: rows, count: rows.length });
 });
 
+app.get("/api/v1/districts", apiUser, authorize(...metadataRoles), async (req, res) => {
+  const where = req.principal.role === "DISTRICT"
+    ? { id: req.principal.districtId }
+    : req.principal.role === "PROVINCE"
+      ? { provinceId: req.principal.provinceId }
+      : {};
+  const rows = await prisma.district.findMany({ where, orderBy: { name: "asc" }, select: districtSelect });
+  sendConditional(req, res, { data: rows, count: rows.length });
+});
+
 app.post("/api/v1/districts", ...adminOnly, async (req, res) => {
   const input = parse(districtSchema, req.body);
   if (!(await prisma.province.findUnique({ where: { id: input.provinceId }, select: { id: true } }))) {
+    throw new AppError(404, "NOT_FOUND", "Province not found");
+  }
+  const row = await prisma.district.create({ data: input, select: districtSelect });
+  res.location(`/api/v1/districts/${row.id}`).status(201);
+  sendResource(res, row);
+});
+
+app.post("/api/v1/provinces/:provinceId/districts", ...adminOnly, async (req, res) => {
+  const provinceId = assertId(req.params.provinceId, "Province");
+  const input = parse(districtSchema, req.body);
+  if (input.provinceId !== provinceId) {
+    throw new AppError(400, "PARENT_MISMATCH", "provinceId must match the province in the URI");
+  }
+  if (!(await prisma.province.findUnique({ where: { id: provinceId }, select: { id: true } }))) {
     throw new AppError(404, "NOT_FOUND", "Province not found");
   }
   const row = await prisma.district.create({ data: input, select: districtSelect });
@@ -321,9 +345,33 @@ app.get("/api/v1/districts/:districtId/substations", apiUser, authorize(...metad
   sendConditional(req, res, { data: rows, count: rows.length });
 });
 
+app.get("/api/v1/substations", apiUser, authorize(...metadataRoles), async (req, res) => {
+  const where = req.principal.role === "DISTRICT"
+    ? { districtId: req.principal.districtId }
+    : req.principal.role === "PROVINCE"
+      ? { district: { is: { provinceId: req.principal.provinceId } } }
+      : {};
+  const rows = await prisma.substation.findMany({ where, orderBy: { name: "asc" }, select: substationSelect });
+  sendConditional(req, res, { data: rows, count: rows.length });
+});
+
 app.post("/api/v1/substations", ...adminOnly, async (req, res) => {
   const input = parse(substationSchema, req.body);
   if (!(await prisma.district.findUnique({ where: { id: input.districtId }, select: { id: true } }))) {
+    throw new AppError(404, "NOT_FOUND", "District not found");
+  }
+  const row = await prisma.substation.create({ data: input, select: substationSelect });
+  res.location(`/api/v1/substations/${row.id}`).status(201);
+  sendResource(res, row);
+});
+
+app.post("/api/v1/districts/:districtId/substations", ...adminOnly, async (req, res) => {
+  const districtId = assertId(req.params.districtId, "District");
+  const input = parse(substationSchema, req.body);
+  if (input.districtId !== districtId) {
+    throw new AppError(400, "PARENT_MISMATCH", "districtId must match the district in the URI");
+  }
+  if (!(await prisma.district.findUnique({ where: { id: districtId }, select: { id: true } }))) {
     throw new AppError(404, "NOT_FOUND", "District not found");
   }
   const row = await prisma.substation.create({ data: input, select: substationSelect });
@@ -394,6 +442,24 @@ app.get("/api/v1/substations/:substationId/installations", apiUser, authorize(..
 app.post("/api/v1/installations", ...adminOnly, async (req, res) => {
   const input = parse(installationSchema, req.body);
   if (!(await prisma.substation.findUnique({ where: { id: input.substationId }, select: { id: true } }))) {
+    throw new AppError(404, "NOT_FOUND", "Substation not found");
+  }
+  const { deviceSecret, ...data } = input;
+  const row = await prisma.solarInstallation.create({
+    data: { ...data, deviceSecretHash: await hashSecret(deviceSecret) },
+    select: installationSelect
+  });
+  res.location(`/api/v1/installations/${row.id}`).status(201);
+  sendResource(res, row);
+});
+
+app.post("/api/v1/substations/:substationId/installations", ...adminOnly, async (req, res) => {
+  const substationId = assertId(req.params.substationId, "Substation");
+  const input = parse(installationSchema, req.body);
+  if (input.substationId !== substationId) {
+    throw new AppError(400, "PARENT_MISMATCH", "substationId must match the substation in the URI");
+  }
+  if (!(await prisma.substation.findUnique({ where: { id: substationId }, select: { id: true } }))) {
     throw new AppError(404, "NOT_FOUND", "Substation not found");
   }
   const { deviceSecret, ...data } = input;
@@ -509,14 +575,14 @@ app.post("/api/v1/installations/:installationId/readings", apiDevice, async (req
       && Number(existing.voltageV) === input.voltageV;
     if (!isExactRetry) throw new AppError(409, "READING_CONFLICT", "A reading with this timestamp already exists with different values");
     res.location(`/api/v1/installations/${installationId}/readings/${existing.id}`);
-    return res.status(200).json(serialize(existing));
+    return sendResource(res.status(200), existing);
   }
   const reading = await prisma.generationReading.create({
     data: { installationId, ...input, timestamp: new Date(input.timestamp) },
     select: readingSelect
   });
   res.location(`/api/v1/installations/${installationId}/readings/${reading.id}`);
-  res.status(201).json(serialize(reading));
+  sendResource(res.status(201), reading);
 });
 
 app.get("/api/v1/installations/:installationId/readings/:readingId", apiUser, authorize(...readRoles), async (req, res) => {

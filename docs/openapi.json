@@ -641,6 +641,62 @@
         }
       }
     },
+    "/api/v1/districts": {
+      "get": {
+        "tags": [
+          "Geography"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List readable districts",
+        "responses": {
+          "200": {
+            "description": "Scoped district collection"
+          },
+          "304": {
+            "description": "Not modified; the response body is empty"
+          },
+          "401": {
+            "description": "Authentication failed"
+          },
+          "403": {
+            "description": "The principal is not permitted to access this resource"
+          },
+          "404": {
+            "description": "Resource not found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Geography"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create a district",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/District"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        }
+      }
+    },
     "/api/v1/provinces/{provinceId}/districts": {
       "get": {
         "tags": [
@@ -680,9 +736,7 @@
             "description": "Resource not found"
           }
         }
-      }
-    },
-    "/api/v1/districts": {
+      },
       "post": {
         "tags": [
           "Geography"
@@ -692,7 +746,19 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Create a district",
+        "summary": "Create a district under this province",
+        "parameters": [
+          {
+            "name": "provinceId",
+            "in": "path",
+            "required": true,
+            "description": "Province identifier",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -705,7 +771,10 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created; Location identifies the district"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -866,9 +935,78 @@
             "description": "Resource not found"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Geography"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create a substation under this district",
+        "parameters": [
+          {
+            "name": "districtId",
+            "in": "path",
+            "required": true,
+            "description": "District identifier",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Substation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created; Location identifies the substation"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/v1/substations": {
+      "get": {
+        "tags": [
+          "Geography"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List readable substations",
+        "responses": {
+          "200": {
+            "description": "Scoped substation collection"
+          },
+          "304": {
+            "description": "Not modified; the response body is empty"
+          },
+          "401": {
+            "description": "Authentication failed"
+          },
+          "403": {
+            "description": "The principal is not permitted to access this resource"
+          },
+          "404": {
+            "description": "Resource not found"
+          }
+        }
+      },
       "post": {
         "tags": [
           "Geography"
@@ -1050,6 +1188,73 @@
           },
           "404": {
             "description": "Resource not found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Installations"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create an installation under this substation",
+        "parameters": [
+          {
+            "name": "substationId",
+            "in": "path",
+            "required": true,
+            "description": "Substation identifier",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "substationId",
+                  "name",
+                  "meterId",
+                  "deviceSecret",
+                  "capacityKw"
+                ],
+                "properties": {
+                  "substationId": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "meterId": {
+                    "type": "string"
+                  },
+                  "deviceSecret": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "capacityKw": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created; Location identifies the installation"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

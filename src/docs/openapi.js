@@ -154,11 +154,13 @@ const openapi = {
       put: { tags: ["Geography"], security: bearer, parameters: [idParameter("provinceId", "Province identifier"), { $ref: "#/components/parameters/IfMatch" }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Province" } } } }, responses: { "200": { description: "Updated" }, "412": { $ref: "#/components/responses/Error" }, "428": { $ref: "#/components/responses/Error" } } },
       delete: { tags: ["Geography"], security: bearer, parameters: [idParameter("provinceId", "Province identifier"), { $ref: "#/components/parameters/IfMatch" }], responses: { "204": { description: "Deleted" }, "409": { $ref: "#/components/responses/Error" } } }
     },
-    "/api/v1/provinces/{provinceId}/districts": {
-      get: { tags: ["Geography"], security: bearer, parameters: [idParameter("provinceId", "Province identifier")], responses: resourceResponse("Scoped districts") }
-    },
     "/api/v1/districts": {
+      get: { tags: ["Geography"], security: bearer, summary: "List readable districts", responses: resourceResponse("Scoped district collection") },
       post: { tags: ["Geography"], security: bearer, summary: "Create a district", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/District" } } } }, responses: { "201": { description: "Created" } } }
+    },
+    "/api/v1/provinces/{provinceId}/districts": {
+      get: { tags: ["Geography"], security: bearer, parameters: [idParameter("provinceId", "Province identifier")], responses: resourceResponse("Scoped districts") },
+      post: { tags: ["Geography"], security: bearer, summary: "Create a district under this province", parameters: [idParameter("provinceId", "Province identifier")], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/District" } } } }, responses: { "201": { description: "Created; Location identifies the district" }, "400": { $ref: "#/components/responses/Error" } } }
     },
     "/api/v1/districts/{districtId}": {
       get: { tags: ["Geography"], security: bearer, parameters: [idParameter("districtId", "District identifier")], responses: resourceResponse("District") },
@@ -166,9 +168,11 @@ const openapi = {
       delete: { tags: ["Geography"], security: bearer, parameters: [idParameter("districtId", "District identifier"), { $ref: "#/components/parameters/IfMatch" }], responses: { "204": { description: "Deleted" }, "409": { $ref: "#/components/responses/Error" } } }
     },
     "/api/v1/districts/{districtId}/substations": {
-      get: { tags: ["Geography"], security: bearer, parameters: [idParameter("districtId", "District identifier")], responses: resourceResponse("Scoped substations") }
+      get: { tags: ["Geography"], security: bearer, parameters: [idParameter("districtId", "District identifier")], responses: resourceResponse("Scoped substations") },
+      post: { tags: ["Geography"], security: bearer, summary: "Create a substation under this district", parameters: [idParameter("districtId", "District identifier")], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Substation" } } } }, responses: { "201": { description: "Created; Location identifies the substation" }, "400": { $ref: "#/components/responses/Error" } } }
     },
     "/api/v1/substations": {
+      get: { tags: ["Geography"], security: bearer, summary: "List readable substations", responses: resourceResponse("Scoped substation collection") },
       post: { tags: ["Geography"], security: bearer, summary: "Create a substation", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Substation" } } } }, responses: { "201": { description: "Created" } } }
     },
     "/api/v1/substations/{substationId}": {
@@ -177,7 +181,8 @@ const openapi = {
       delete: { tags: ["Geography"], security: bearer, parameters: [idParameter("substationId", "Substation identifier"), { $ref: "#/components/parameters/IfMatch" }], responses: { "204": { description: "Deleted" }, "409": { $ref: "#/components/responses/Error" } } }
     },
     "/api/v1/substations/{substationId}/installations": {
-      get: { tags: ["Installations"], security: bearer, parameters: [idParameter("substationId", "Substation identifier")], responses: resourceResponse("Scoped installations") }
+      get: { tags: ["Installations"], security: bearer, parameters: [idParameter("substationId", "Substation identifier")], responses: resourceResponse("Scoped installations") },
+      post: { tags: ["Installations"], security: bearer, summary: "Create an installation under this substation", parameters: [idParameter("substationId", "Substation identifier")], requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["substationId", "name", "meterId", "deviceSecret", "capacityKw"], properties: { substationId: { type: "integer" }, name: { type: "string" }, meterId: { type: "string" }, deviceSecret: { type: "string", format: "password" }, capacityKw: { type: "number" } }, additionalProperties: false } } } }, responses: { "201": { description: "Created; Location identifies the installation" }, "400": { $ref: "#/components/responses/Error" } } }
     },
     "/api/v1/installations": {
       get: { tags: ["Installations"], security: bearer, responses: resourceResponse("Scoped installations") },
